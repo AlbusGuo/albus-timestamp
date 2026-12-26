@@ -1,6 +1,6 @@
 {
   "name": "albus-timestamp",
-  "version": "3.0.2",
+  "version": "3.0.3",
   "description": "Keep the creation and modification time in YAML properties in sync with the file time",
   "main": "dist/main.js",
   "scripts": {

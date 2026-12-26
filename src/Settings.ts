@@ -164,28 +164,24 @@ export class TimestampSettingsTab extends PluginSettingTab {
     new ExcludedFolderModal(this.app, {
       initialFolder: originalFolder ?? '',
       onSave: async (folder) => {
-        const folders = this.plugin.settings.excludedFolders;
+        const previous = this.plugin.settings.excludedFolders;
+        const next = previous.filter(item => item !== folder || item === originalFolder);
         if (originalFolder === undefined) {
-          this.plugin.settings.excludedFolders = [
-            ...folders.filter((existingFolder) => existingFolder !== folder),
-            folder,
-          ];
+          next.push(folder);
         } else {
-          let originalIndex = folders.indexOf(originalFolder);
-          if (originalIndex < 0) {
-            throw new Error('要编辑的排除文件夹已不存在');
-          }
-
-          const duplicateIndex = folders.indexOf(folder);
-          if (duplicateIndex >= 0 && duplicateIndex !== originalIndex) {
-            folders.splice(duplicateIndex, 1);
-            if (duplicateIndex < originalIndex) {
-              originalIndex--;
-            }
-          }
-          folders[originalIndex] = folder;
+          const index = next.indexOf(originalFolder);
+          if (index < 0) throw new Error("排除文件夹已变化");
+          next[index] = folder;
         }
-        await this.plugin.saveSettings();
+        this.plugin.settings.excludedFolders = next;
+        try {
+          await this.plugin.saveSettings();
+        } catch (error) {
+          if (JSON.stringify(this.plugin.settings.excludedFolders) === JSON.stringify(next)) {
+            this.plugin.settings.excludedFolders = previous;
+          }
+          throw error;
+        }
         this.display();
       },
     }).open();

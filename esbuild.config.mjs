@@ -43,10 +43,10 @@ const context = await esbuild.context({
   treeShaking: true,
   outfile: 'dist/main.js',
   plugins: [release('albus-timestamp', {
-    watch: ['styles.css'],
+    watch: ['styles.css', 'src/reusable/form-modal/component.css'],
     css() {
       const { code } = transform({
-        filename: 'style.css', code: fs.readFileSync('styles.css'),
+        filename: 'style.css', code: Buffer.concat([fs.readFileSync('styles.css'), fs.readFileSync('src/reusable/form-modal/component.css')]),
         minify: false, sourceMap: false, drafts: { nesting: true }, targets,
       });
       fs.writeFileSync('dist/styles.css', code);

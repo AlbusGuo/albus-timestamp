@@ -1,7 +1,7 @@
 {
   "id": "albus-timestamp",
   "name": "Timestamp",
-  "version": "3.0.2",
+  "version": "3.0.3",
   "minAppVersion": "1.11.0",
   "description": "Keep the creation and modification time in YAML properties in sync with the file time",
   "author": "Albus",
