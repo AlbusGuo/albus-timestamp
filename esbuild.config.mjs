@@ -1,10 +1,7 @@
+import { release } from './scripts/release-artifacts.mjs';
 import esbuild from 'esbuild';
 import builtins from 'builtin-modules';
-import copy from 'esbuild-plugin-copy';
-import 'dotenv/config';
-import chokidar from 'chokidar';
-import fs from 'fs-jetpack';
-import { basename } from 'path';
+import fs from 'node:fs';
 import { browserslistToTargets, transform } from 'lightningcss';
 import browserslist from 'browserslist';
 
@@ -16,6 +13,7 @@ To view the source, visit the plugin's GitHub repository
 
 const prod = process.argv[2] === 'production';
 
+const targets = browserslistToTargets(browserslist('>= 0.25%'));
 const context = await esbuild.context({
   banner: {
     js: banner,
@@ -44,81 +42,21 @@ const context = await esbuild.context({
   sourcemap: prod ? false : 'inline',
   treeShaking: true,
   outfile: 'dist/main.js',
-  plugins: [
-    copy({
-      resolveFrom: 'cwd',
-      assets: [
-        {
-          from: ['./manifest.json'],
-          to: ['./dist/manifest.json'],
-        },
-      ],
-      watch: true,
-    }),
-  ],
-});
-
-const distDir = fs.path('.', 'dist');
-
-function watchCopyToVault() {
-  if (!process.env.OBSIDIAN_VAULT) {
-    console.error('No OBSIDIAN_VAULT env provided, will not sync to vault');
-    return;
-  }
-  const pluginDir = fs.path(
-    process.env.OBSIDIAN_VAULT,
-    '.obsidian',
-    'plugins',
-    'albus-timestamp',
-  );
-
-  if (!fs.exists(pluginDir)) {
-    console.error('No plugin dir found, skipping local install');
-    return;
-  }
-
-  const onTrigger = (path) => {
-    const dist = fs.path(pluginDir, basename(path));
-    fs.copy(path, dist, { overwrite: true });
-    console.log(`[obsidian] ${path} -> ${dist}`);
-  };
-
-  const watcher = chokidar.watch(distDir);
-  watcher.on('change', onTrigger);
-  watcher.on('add', onTrigger);
-}
-
-const targets = browserslistToTargets(browserslist('>= 0.25%'));
-const sourceCssFilePath = fs.path('.', 'styles.css');
-
-async function processCss() {
-  const content = fs.read(sourceCssFilePath, 'buffer');
-  const { code } = transform({
-    filename: 'style.css',
-    code: content,
-    minify: false,
-    sourceMap: false,
-    drafts: {
-      nesting: true,
+  plugins: [release('albus-timestamp', {
+    watch: ['styles.css'],
+    css() {
+      const { code } = transform({
+        filename: 'style.css', code: fs.readFileSync('styles.css'),
+        minify: false, sourceMap: false, drafts: { nesting: true }, targets,
+      });
+      fs.writeFileSync('dist/styles.css', code);
     },
-    targets,
-  });
-  fs.write(fs.path(distDir, 'styles.css'), code);
-  console.log('[css] compiled css');
-}
-
-function watchCssChanges() {
-  const watcher = chokidar.watch(sourceCssFilePath);
-  watcher.on('add', processCss);
-  watcher.on('change', processCss);
-}
+  }).plugin],
+});
 
 if (prod) {
   await context.rebuild();
-  await processCss();
-  process.exit(0);
+  await context.dispose();
 } else {
-  watchCopyToVault();
-  watchCssChanges();
   await context.watch();
 }

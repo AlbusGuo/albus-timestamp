@@ -10,5 +10,7 @@ package-lock.json
 main.js
 *.js.map
 
-dist/
+/dist/
+/开发积累.md
 .env
+/.tmp/
